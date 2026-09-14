@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+/**
+ * coursegen —— lernu.cc 课程生成 CLI。
+ * 用法:coursegen <command> [flags];coursegen --help 查看命令清单。
+ */
+import { parseArgs } from "./cli/args";
+import { commands, UserError } from "./cli/commands";
+import { APP_VERSION } from "./context";
+
+const HELP = `coursegen ${APP_VERSION} — lernu.cc 课程生成管线
+
+用法: coursegen <command> [flags]
+
+命令:
+${commands.map((c) => `  ${c.name.padEnd(14)} ${c.summary}`).join("\n")}
+
+全局 flag:
+  --workspace <dir>   工作区根目录(默认 $COURSEGEN_WORKSPACE 或 ./data)
+  --help / --version
+
+环境变量:
+  DEEPSEEK_API_KEY     LLM 调用(生成类命令必需)
+  OPENROUTER_API_KEY   插图生成(illustrations 必需)
+`;
+
+function main(): void {
+  const argv = process.argv.slice(2);
+  if (argv.length === 0 || argv.includes("--help") || argv.includes("-h")) {
+    console.log(HELP);
+    return;
+  }
+  if (argv.includes("--version") || argv.includes("-v")) {
+    console.log(APP_VERSION);
+    return;
+  }
+
+  const [name, ...rest] = argv;
+  const command = commands.find((c) => c.name === name);
+  if (!command) {
+    console.error(`Unknown command: ${name}\n`);
+    console.log(HELP);
+    process.exitCode = 1;
+    return;
+  }
+
+  const args = parseArgs(rest);
+  command.run(args).catch((err) => {
+    if (err instanceof UserError) {
+      console.error(`Error: ${err.message}`);
+    } else {
+      console.error(err instanceof Error ? err.stack ?? err.message : err);
+    }
+    process.exitCode = 1;
+  });
+}
+
+main();

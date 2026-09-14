@@ -1,0 +1,3 @@
+#!/bin/sh
+# coursegen CLI shim —— 经仓库内 tsx 运行 TypeScript 入口。
+exec "$(dirname "$0")/../node_modules/.bin/tsx" "$(dirname "$0")/../src/main.ts" "$@"

@@ -1,0 +1,34 @@
+{
+  "name": "course-generator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "lernu.cc learn-languages 课程生成 CLI:大纲/课时/词汇/性别/插图生成 + 课程包(zip)打包,经版本化 JSON Schema 契约与消费端解耦",
+  "packageManager": "pnpm@11.19.0+sha512.7881f3ed590d472c4a955e2b88b2121791116066dcc88cbca3849ec9b60f1bbaa6d2ccb221fa91da4e1c65bef2bcbe379365aea7ac539c7bf86dedc3a1b22dce",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "coursegen": "./bin/coursegen"
+  },
+  "scripts": {
+    "coursegen": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@langchain/langgraph": "^1.4.7",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "fflate": "^0.8.2",
+    "openai": "^6.34.0",
+    "undici": "^8.7.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.22.4",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.9"
+  }
+}
