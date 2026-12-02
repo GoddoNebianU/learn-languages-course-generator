@@ -1,5 +1,10 @@
 # learn-languages-course-generator
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![pnpm](https://img.shields.io/badge/pnpm-11-F69220?logo=pnpm&logoColor=white)](https://pnpm.io/)
+
 一个独立的 CLI，用于生成由 `learn-languages` 应用消费的**课程包**（带版本号的 `.zip` 归档）。两个仓库之间不共享代码：唯一的耦合点是随仓库内置的 JSON Schema 契约以及课程包 zip 格式。
 
 ```
