@@ -33,7 +33,7 @@ async function generateNode(
         { role: "system", content: parts.system },
         { role: "user", content: parts.user },
       ],
-      { model: "deepseek-v4-pro", jsonMode: true, thinking: false, temperature: 0.4 }
+      { model: "deepseek-flash", jsonMode: true, thinking: false, temperature: 0.4 }
     );
     draft = parseLessonContent(content);
     if (!draft) {

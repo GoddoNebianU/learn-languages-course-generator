@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { LlmPort } from "../../infra/ports";
-import { chunk, stripMarkdownJson } from "../text";
+import { chunkBalanced, stripMarkdownJson, unwrapJsonArray } from "../text";
 import type { AnchoredCandidate, EnrichedCandidate } from "./types";
 
 const BATCH_SIZE = 12;
@@ -40,10 +40,10 @@ async function enrichBatch(
       { role: "system", content: `你是 ${language} 词典专家，只返回 JSON。` },
       { role: "user", content: prompt },
     ],
-    { model: "deepseek-v4-pro", jsonMode: true, thinking: false, temperature: 0.2 }
+    { model: "deepseek-flash", jsonMode: true, thinking: false, temperature: 0.2 }
   );
 
-  const parsed = z.array(resultSchema).safeParse(JSON.parse(stripMarkdownJson(content)));
+  const parsed = z.array(resultSchema).safeParse(unwrapJsonArray(JSON.parse(stripMarkdownJson(content))));
   if (!parsed.success) throw new Error(`enrich batch failed validation: ${parsed.error.message}`);
   return parsed.data;
 }
@@ -60,7 +60,7 @@ export async function enrichCards(
     pos: c.pos,
     example: c.exampleText ?? "",
   }));
-  const batches = chunk(inputs, BATCH_SIZE);
+  const batches = chunkBalanced(inputs, BATCH_SIZE);
   const results = (
     await Promise.all(batches.map((b) => enrichBatch(llm, b, language, learnerLanguage)))
   ).flat();

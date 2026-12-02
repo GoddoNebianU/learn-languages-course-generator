@@ -2,7 +2,7 @@
  * DeepSeek LLM adapter(OpenAI 兼容)—— LlmPort 的实现。
  *
  * 职责:并发阀门(将结构性扇出与 API 真实并发上限解耦)、思考模式、
- * 以 CNY 计的成本追踪(pro/base 的缓存命中/未命中分别计价)。
+ * 以 CNY 计的成本追踪(按模型档位 × 北京时间峰/谷 × 缓存命中/未命中分别计价)。
  * 环境变量在构造时读取(缺失立即抛错),不再有 import 期副作用。
  */
 import OpenAI from "openai";
@@ -16,18 +16,32 @@ export interface DeepSeekOptions {
   maxInflight?: number;
 }
 
-const DEFAULT_MODEL = "deepseek-v4-pro";
+const DEFAULT_MODEL = "deepseek-flash";
 
 type ThinkingSpec = { type: "enabled" | "disabled"; reasoning_effort?: "high" | "max" };
 type DeepSeekCreateParams = ChatCompletionCreateParamsNonStreaming & { thinking: ThinkingSpec };
 
-// CNY / 百万 token
-const PRICE_INPUT_HIT = 0.02;
-const PRICE_INPUT_MISS = 1.0;
-const PRICE_OUTPUT = 2.0;
-const PRO_PRICE_INPUT_HIT = 0.025;
-const PRO_PRICE_INPUT_MISS = 3.0;
-const PRO_PRICE_OUTPUT = 6.0;
+// CNY / 百万 token。价目来源(2026-09-10 起):https://api-docs.deepseek.com/zh-cn/quick_start/pricing
+// 高峰 = 北京时间周一至周五 09:00-12:00、14:00-18:00(法定节假日应为空闲价;
+// 此处不含节假日表——节假日只会让估算偏高,不会偏低)。
+interface PriceTable {
+  inputHit: number;
+  inputMiss: number;
+  output: number;
+}
+
+const FLASH_OFF_PEAK: PriceTable = { inputHit: 0.02, inputMiss: 1.0, output: 4.0 };
+const FLASH_PEAK: PriceTable = { inputHit: 0.04, inputMiss: 2.0, output: 8.0 };
+const PRO_OFF_PEAK: PriceTable = { inputHit: 0.15, inputMiss: 4.5, output: 13.5 };
+const PRO_PEAK: PriceTable = { inputHit: 0.30, inputMiss: 9.0, output: 27.0 };
+
+function isBeijingPeakHour(now = new Date()): boolean {
+  const beijing = new Date(now.getTime() + 8 * 3_600_000); // UTC+8,无夏令时
+  const day = beijing.getUTCDay();
+  if (day === 0 || day === 6) return false;
+  const hour = beijing.getUTCHours();
+  return (hour >= 9 && hour < 12) || (hour >= 14 && hour < 18);
+}
 
 interface TokenUsage {
   prompt_tokens: number;
@@ -116,15 +130,19 @@ export class DeepSeekLlm implements LlmPort {
   }
 
   private trackUsage(usage: TokenUsage, isPro: boolean): void {
-    const hit = isPro ? PRO_PRICE_INPUT_HIT : PRICE_INPUT_HIT;
-    const miss = isPro ? PRO_PRICE_INPUT_MISS : PRICE_INPUT_MISS;
-    const out = isPro ? PRO_PRICE_OUTPUT : PRICE_OUTPUT;
+    const price = isPro
+      ? isBeijingPeakHour()
+        ? PRO_PEAK
+        : PRO_OFF_PEAK
+      : isBeijingPeakHour()
+        ? FLASH_PEAK
+        : FLASH_OFF_PEAK;
     this.promptTokens += usage.prompt_tokens;
     this.completionTokens += usage.completion_tokens;
     this.costCNY +=
-      (usage.prompt_cache_hit_tokens * hit +
-        usage.prompt_cache_miss_tokens * miss +
-        usage.completion_tokens * out) /
+      (usage.prompt_cache_hit_tokens * price.inputHit +
+        usage.prompt_cache_miss_tokens * price.inputMiss +
+        usage.completion_tokens * price.output) /
       1_000_000;
   }
 

@@ -4,6 +4,7 @@ import { extractSurfaceTokens, tokenize } from "./extract";
 import { buildVocabulary } from "./build";
 import { pickExamples } from "./examples";
 import { LemmaStore, lemmasOfVocabulary } from "./lemma-store";
+import { chunkBalanced, unwrapJsonArray } from "../text";
 import type { LemmatizedToken, VocabularyCandidate } from "./types";
 
 const lesson = (overrides: Partial<LessonFile> = {}): LessonFile => ({
@@ -120,5 +121,36 @@ describe("LemmaStore", () => {
 
   it("lemmasOfVocabulary tolerates missing vocabulary", () => {
     expect(lemmasOfVocabulary({})).toEqual([]);
+  });
+});
+
+describe("unwrapJsonArray", () => {
+  it("passes arrays through", () => {
+    expect(unwrapJsonArray([{ a: 1 }])).toEqual([{ a: 1 }]);
+  });
+
+  it("extracts the array from an object wrapper", () => {
+    expect(unwrapJsonArray({ lemmas: [{ a: 1 }, { a: 2 }] })).toEqual([{ a: 1 }, { a: 2 }]);
+  });
+
+  it("returns non-array-bearing input unchanged for zod to reject", () => {
+    expect(unwrapJsonArray({ error: "no array here" })).toEqual({ error: "no array here" });
+    expect(unwrapJsonArray("str")).toBe("str");
+    expect(unwrapJsonArray(null)).toBe(null);
+  });
+});
+
+describe("chunkBalanced", () => {
+  it("merges a 1-element tail into the previous batch (l02 degenerate-batch regression)", () => {
+    const items = Array.from({ length: 61 }, (_, i) => i);
+    const batches = chunkBalanced(items, 12);
+    expect(batches.map((b) => b.length)).toEqual([12, 12, 12, 12, 13]);
+    expect(batches.flat()).toEqual(items);
+  });
+
+  it("keeps even splits and single batches untouched", () => {
+    expect(chunkBalanced([1, 2, 3, 4], 2)).toEqual([[1, 2], [3, 4]]);
+    expect(chunkBalanced([1, 2], 5)).toEqual([[1, 2]]);
+    expect(chunkBalanced([1], 5)).toEqual([[1]]);
   });
 });

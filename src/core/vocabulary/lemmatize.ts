@@ -1,5 +1,5 @@
 import type { LlmPort } from "../../infra/ports";
-import { chunk, stripMarkdownJson } from "../text";
+import { chunkBalanced, stripMarkdownJson, unwrapJsonArray } from "../text";
 import type { LemmatizedToken } from "./types";
 import { z } from "zod";
 
@@ -26,7 +26,7 @@ async function lemmatizeBatch(
 
 只返回 JSON 数组，不要任何解释文字。`;
 
-  // deepseek-v4-pro 默认会推理；在批量任务上它会把整个 completion 预算
+  // 模型默认会推理；在批量任务上它会把整个 completion 预算
   // 烧在 reasoning_content 上并返回空的 `content`（finish=length），客户端
   // 会当成错误并重试——表现为数分钟的卡死。thinking:false 必须保留；不要
   // "升级"它。
@@ -35,10 +35,10 @@ async function lemmatizeBatch(
       { role: "system", content: `你是 ${language} 语言形态学专家，只返回 JSON。` },
       { role: "user", content: prompt },
     ],
-    { model: "deepseek-v4-pro", jsonMode: true, thinking: false, temperature: 0.2 }
+    { model: "deepseek-flash", jsonMode: true, thinking: false, temperature: 0.2 }
   );
 
-  const parsed = z.array(itemSchema).safeParse(JSON.parse(stripMarkdownJson(content)));
+  const parsed = z.array(itemSchema).safeParse(unwrapJsonArray(JSON.parse(stripMarkdownJson(content))));
   if (!parsed.success)
     throw new Error(`lemmatize batch failed validation: ${parsed.error.message}`);
 
@@ -52,7 +52,7 @@ export async function lemmatizeTokens(
   language: string
 ): Promise<LemmatizedToken[]> {
   if (tokens.length === 0) return [];
-  const batches = chunk(tokens, BATCH_SIZE);
+  const batches = chunkBalanced(tokens, BATCH_SIZE);
   const results = await Promise.all(batches.map((b) => lemmatizeBatch(llm, b, language)));
   return results.flat();
 }

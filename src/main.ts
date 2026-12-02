@@ -29,7 +29,9 @@ function main(): void {
     console.log(HELP);
     return;
   }
-  if (argv.includes("--version") || argv.includes("-v")) {
+  // --version 仅作为首参数时是全局 flag——pack 的 --version <semver> 是命令级
+  // flag,不能被全局短路吞掉(argv.includes 会误伤)。
+  if (argv[0] === "--version" || argv[0] === "-v") {
     console.log(APP_VERSION);
     return;
   }

@@ -17,7 +17,7 @@ export async function critiqueAndRevise(
       { role: "system", content: "你是一位严格的语言教学审查专家。请逐一指出问题，不要修改内容。" },
       { role: "user", content: `${critiquePrompt}\n\n${content}` },
     ],
-    { model: "deepseek-v4-pro", thinking: true, reasoningEffort: "high", temperature: 0.3 }
+    { model: "deepseek-flash", thinking: true, reasoningEffort: "high", temperature: 0.3 }
   );
 
   const { content: revised } = await llm.call(
@@ -83,7 +83,7 @@ export async function linguisticCritiqueAndRevise(
       { role: "system", content: critiqueSystemPrompt(language) },
       { role: "user", content: `--- 课程内容 ---\n${lessonJson}` },
     ],
-    { model: "deepseek-v4-pro", thinking: true, reasoningEffort: "high", temperature: 0.2 }
+    { model: "deepseek-flash", thinking: true, reasoningEffort: "high", temperature: 0.2 }
   );
 
   const { content: revised } = await llm.call(
