@@ -1,20 +1,20 @@
 # learn-languages-course-generator
 
-A standalone CLI that generates **course packages** (versioned `.zip` archives) consumed by the `learn-languages` app. The two repositories share no code: the only coupling point is the vendored JSON Schema contract and the course-package zip format.
+一个独立的 CLI，用于生成由 `learn-languages` 应用消费的**课程包**（带版本号的 `.zip` 归档）。两个仓库之间不共享代码：唯一的耦合点是随仓库内置的 JSON Schema 契约以及课程包 zip 格式。
 
 ```
-learn-languages (consumer)                     learn-languages-course-generator (producer)
-  course-packages/{slug}@{ver}.zip  ◀────────  pack --out <dir> produces the zip
+learn-languages（消费方）                        learn-languages-course-generator（生产方）
+  course-packages/{slug}@{ver}.zip  ◀────────  pack --out <dir> 生成 zip
   contracts/course-package.schema.json ◀─────▶  contracts/course-package.schema.json
-  (validate + unpack at build time)             (generate → validate → pack; workspace holds regenerable state)
+  （构建时校验并解包）                           （生成 → 校验 → 打包；工作区仅保存可再生成的状态）
 ```
 
-## Requirements
+## 环境要求
 
 - Node.js >= 22
-- pnpm (via `corepack enable`)
+- pnpm（通过 `corepack enable` 启用）
 
-## Commands
+## 命令
 
 ```bash
 corepack enable && pnpm install
@@ -29,64 +29,64 @@ coursegen import        --from <course-package.zip | legacy course directory> [-
 coursegen pack          --course uyghur2 [--out <dir>] [--version 1.0.0]
 ```
 
-Run the CLI with `pnpm coursegen -- <command>` or `./bin/coursegen <command>`.
+通过 `pnpm coursegen -- <command>` 或 `./bin/coursegen <command>` 运行 CLI。
 
-Every command accepts the global `--workspace <dir>` flag (default: `$COURSEGEN_WORKSPACE` or `./data`).
+每个命令都接受全局参数 `--workspace <dir>`（默认值：`$COURSEGEN_WORKSPACE` 或 `./data`）。
 
-**Iterating on an existing course:** `import --from <learn-languages>/course-packages/{slug}@{ver}.zip` → run the generation commands incrementally → `pack --out <learn-languages>/course-packages/` (replace the old package, bump the version) → the consumer picks it up on its next install/build.
+**在已有课程上迭代：** `import --from <learn-languages>/course-packages/{slug}@{ver}.zip` → 增量运行各生成命令 → `pack --out <learn-languages>/course-packages/`（替换旧包并提升版本号）→ 消费方会在下次安装/构建时采用新包。
 
-## Environment variables
+## 环境变量
 
-- `DEEPSEEK_API_KEY` — required for generation commands (missing key produces an actionable error).
-- `OPENROUTER_API_KEY` — required only for `illustrations` (FLUX image generation).
-- `COURSEGEN_WORKSPACE` — optional default workspace root (otherwise `./data`).
-- `LERNU_LANGUAGES_DIR` — optional path to the companion `learn-languages` checkout, used as a convenience when locating its `course-packages/` directory. Default: `../learn-languages` (a sibling of this repository).
-- `import` and `pack` are fully local commands and do not require any API key.
+- `DEEPSEEK_API_KEY` — 生成类命令必需（缺少密钥时会给出可操作的错误提示）。
+- `OPENROUTER_API_KEY` — 仅 `illustrations` 命令需要（FLUX 图像生成）。
+- `COURSEGEN_WORKSPACE` — 可选，默认工作区根目录（否则为 `./data`）。
+- `LERNU_LANGUAGES_DIR` — 可选，配套 `learn-languages` 检出的路径，用于便捷定位其 `course-packages/` 目录。默认值：`../learn-languages`（本仓库的同级目录）。
+- `import` 与 `pack` 是完全本地的命令，不需要任何 API 密钥。
 
-Copy `.env.example` to `.env` and fill in the keys you need. `.env` is gitignored.
+将 `.env.example` 复制为 `.env` 并填入所需的密钥。`.env` 已被 gitignore 忽略。
 
-## Architecture
+## 架构
 
-Dependencies point strictly inward: `cli → services → (core, graph, packaging, infra)`.
+依赖严格向内指向：`cli → services → (core, graph, packaging, infra)`。
 
 ```
-contracts/                     shared contract (JSON Schema 2020-12, vendored in both repos)
+contracts/                     共享契约（JSON Schema 2020-12，两个仓库各内置一份）
 src/
-├── main.ts / cli/             CLI entry point + command registry (thin: parse flags → call service → print)
-├── services/                  use-case orchestration (one service per command; dependencies injected)
-├── core/                      pure domain, zero IO / zero env: prompts / schemas / vocabulary /
-│                              roster / gender / critique / profile (language-teaching profiles)
-├── graph/                     LangGraph workflows (lesson: generate→critique; course: fan-out)
-├── packaging/                 contract loading (Ajv) / manifest + sha256 / zip (fflate)
-└── infra/                     ports + adapters: LlmPort→DeepSeek, ImagePort→FLUX,
-                               CourseWorkspace (single source of workspace IO), RunLogger
+├── main.ts / cli/             CLI 入口 + 命令注册表（保持轻薄：解析参数 → 调用 service → 打印结果）
+├── services/                  用例编排（每个命令一个 service；依赖通过注入提供）
+├── core/                      纯领域逻辑，零 IO / 零环境变量：prompts / schemas / vocabulary /
+│                              roster / gender / critique / profile（语言教学档案）
+├── graph/                     LangGraph 工作流（课时：生成→评审；课程：扇出）
+├── packaging/                 契约加载（Ajv）/ manifest + sha256 / zip（fflate）
+└── infra/                     端口与适配器：LlmPort→DeepSeek、ImagePort→FLUX、
+                               CourseWorkspace（工作区 IO 的唯一入口）、RunLogger
 ```
 
-- **Interface-oriented:** LLM and image generation are injected through `LlmPort` / `ImagePort`. Adapters read env only when constructed, so `import` and `pack` never touch API keys. Swapping providers only touches `infra/`.
-- **Byte-stable prompts:** system/user message splitting plus boundary memoization serve DeepSeek prefix caching. Tests lock this contract.
-- **Idempotent and resumable:** already-generated lessons and illustrations are skipped; `vocabulary` supports `--start` to regenerate from a given lesson.
-- **Quality gates:** `pnpm typecheck` and `pnpm test` (vocabulary pure functions + prompt cache-stability contract).
+- **面向接口：** 大模型与图像生成分别通过 `LlmPort` / `ImagePort` 注入。适配器仅在构造时读取环境变量，因此 `import` 与 `pack` 从不接触 API 密钥。更换服务商只需改动 `infra/`。
+- **字节稳定的提示词：** system/user 消息拆分加上边界记忆化，服务于 DeepSeek 的前缀缓存。测试锁定了这一契约。
+- **幂等且可续跑：** 已生成的课时与插图会被跳过；`vocabulary` 支持 `--start` 从指定课时开始重新生成。
+- **质量门：** `pnpm typecheck` 与 `pnpm test`（词汇纯函数 + 提示词缓存稳定性契约）。
 
-## Contract (the only coupling point)
+## 契约（唯一的耦合点）
 
-`contracts/course-package.schema.json` defines the course-package manifest, syllabus, lesson, and roster. Both repositories keep a **byte-identical** copy. To change the contract: bump `schemaVersion` → sync the copy in both repositories → pass all quality gates in both. The producer validates with Ajv and writes a sha256 manifest; the consumer validates the version and checksums when unpacking and fails the build on mismatch.
+`contracts/course-package.schema.json` 定义了课程包的 manifest、syllabus、lesson 与 roster。两个仓库各自保留一份**字节完全一致**的副本。修改契约的流程：提升 `schemaVersion` → 同步两个仓库中的副本 → 在两个仓库都通过全部质量门。生产方使用 Ajv 校验并写出 sha256 manifest；消费方在解包时校验版本与校验和，不匹配则构建失败。
 
-Course-package zip layout (`{slug}@{version}.zip`):
+课程包 zip 结构（`{slug}@{version}.zip`）：
 
 ```
-course.json                    manifest (schemaVersion/packageVersion/chapters/asset list/checksums)
-syllabus.json                  syllabus (split chapter files are merged permanently at pack time)
-lessons/{lessonId}.json        lesson content (flattened by the consumer when unpacking)
-roster.json                    character roster (optional)
-illustrations/{file}.png       illustrations
+course.json                    manifest（schemaVersion/packageVersion/chapters/资源清单/校验和）
+syllabus.json                  syllabus（拆分后的章节文件会在打包时永久合并）
+lessons/{lessonId}.json        课时内容（解包时由消费方展平）
+roster.json                    角色名册（可选）
+illustrations/{file}.png       插图
 ```
 
-Note: **`import` and `pack` move lessons and roster files byte-for-byte** (validate only, never re-serialize), so the zip matches content already committed in the consumer repository with zero diff. Only newly generated content uses this CLI's serializer.
+注意：**`import` 与 `pack` 会逐字节搬运课时与名册文件**（仅校验，绝不重新序列化），因此 zip 与消费方仓库中已提交的内容完全一致、零差异。只有新生成的内容才使用本 CLI 的序列化器。
 
-## Workspace
+## 工作区
 
-`data/courses/{slug}/` (gitignored) mirrors the zip payload layout: `syllabus.json` + `lessons/` + `roster.json` + `illustrations/`. The manifest is a pack-time product and is not persisted. Language-teaching research documents from the companion `learn-languages` repository are the authoritative content reference; their structured distillation lives in `src/core/profile/{lang}.json`.
+`data/courses/{slug}/`（已被 gitignore）镜像了 zip 的负载结构：`syllabus.json` + `lessons/` + `roster.json` + `illustrations/`。manifest 是打包时的产物，不会被持久化。配套 `learn-languages` 仓库中的语言教学研究文档是权威的内容参考；其结构化提炼存放在 `src/core/profile/{lang}.json`。
 
-## License
+## 许可证
 
-MIT — see [LICENSE](LICENSE).
+MIT — 见 [LICENSE](LICENSE)。
