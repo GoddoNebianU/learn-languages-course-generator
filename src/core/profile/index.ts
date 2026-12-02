@@ -1,10 +1,10 @@
 /**
  * 语言档案加载器。
  *
- * 从 `src/language-profiles/{slug}.json` 加载结构化的、
- * 研究得出的语言档案。这些档案基于 lernu.cc 仓库
- * `apps/learn-languages/docs/course-design/{slug}/` 中的
- * 研究文档编写，被视为大纲和课时生成的权威输入——它们用人工策展的、
+ * 从 `src/core/profile/{slug}.json` 加载结构化的、
+ * 研究得出的语言档案。这些档案基于消费端 learn-languages 仓库
+ * `docs/course-design/{slug}/` 中的研究文档编写，被视为大纲和课时生成的
+ * 权威输入——它们用人工策展的、
  * 语言准确的内容替代了 LLM 自由生成的 `languageAnalysis`。
  *
  * 档案 schema 有意宽松（允许额外字段），使研究基础可以增长而不破坏

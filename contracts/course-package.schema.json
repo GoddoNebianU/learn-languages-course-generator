@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lernu.cc/contracts/course-package.schema.json",
-  "title": "lernu.cc course package contract",
+  "$id": "https://example.com/contracts/course-package.schema.json",
+  "title": "Language course package contract",
   "description": "课程包(course package)交换契约。course-generator(生产端)与 learn-languages(消费端)各自 vendored 一份完全相同的本文件,是两个独立仓库之间唯一的耦合点。修改本文件必须:升 schemaVersion → 双仓同步 → 双仓各自通过全部校验。",
   "type": "object",
   "properties": {

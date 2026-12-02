@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * coursegen —— lernu.cc 课程生成 CLI。
+ * coursegen —— language course generation CLI.
  * 用法:coursegen <command> [flags];coursegen --help 查看命令清单。
  */
 import { parseArgs } from "./cli/args";
 import { commands, UserError } from "./cli/commands";
 import { APP_VERSION } from "./context";
 
-const HELP = `coursegen ${APP_VERSION} — lernu.cc 课程生成管线
+const HELP = `coursegen ${APP_VERSION} — language course generation pipeline
 
 用法: coursegen <command> [flags]
 
@@ -19,8 +19,9 @@ ${commands.map((c) => `  ${c.name.padEnd(14)} ${c.summary}`).join("\n")}
   --help / --version
 
 环境变量:
-  DEEPSEEK_API_KEY     LLM 调用(生成类命令必需)
-  OPENROUTER_API_KEY   插图生成(illustrations 必需)
+  DEEPSEEK_API_KEY     LLM calls (required for generation commands)
+  OPENROUTER_API_KEY   illustration generation (required for illustrations)
+  LERNU_LANGUAGES_DIR  optional companion checkout path (default ../learn-languages)
 `;
 
 function main(): void {
